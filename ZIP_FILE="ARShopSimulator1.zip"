@@ -1,0 +1,69 @@
+
+name: Build AR Shop Simulator APK
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Check ZIP file
+        run: |
+          set -e
+          if [ ! -f "ARShopSimulator1.zip" ]; then
+            echo "ERROR: ARShopSimulator1.zip not found!"
+            echo "Files in repository:"
+            ls -la
+            exit 1
+          fi
+
+      - name: Extract project ZIP
+        run: |
+          set -e
+          mkdir -p project
+          unzip -q "ARShopSimulator1.zip" -d project
+          echo "ZIP extracted successfully"
+          find project -maxdepth 3 -type f | head -100
+
+      - name: Find Android project
+        id: android
+        run: |
+          set -e
+          GRADLE_FILE=$(find project -type f -name gradlew -print -quit)
+
+          if [ -z "$GRADLE_FILE" ]; then
+            echo "ERROR: Android Gradle project was not found."
+            echo "The ZIP must contain an Android project with gradlew."
+            exit 1
+          fi
+
+          PROJECT_DIR=$(dirname "$GRADLE_FILE")
+          echo "dir=$PROJECT_DIR" >> "$GITHUB_OUTPUT"
+
+      - name: Build APK
+        run: |
+          set -e
+          cd "${{ steps.android.outputs.dir }}"
+          chmod +x gradlew
+          ./gradlew --no-daemon assembleDebug
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: AR-Shop-Simulator-APK
+          path: project/**/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
